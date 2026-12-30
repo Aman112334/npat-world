@@ -1,0 +1,10 @@
+{
+  "appId": "com.npatworld.game",
+  "appName": "NPAT World",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#0b0f1e",
+    "allowMixedContent": true
+  }
+}

@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NPAT — Name, Place, Animal, Thing</title>
+  <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #F7F3EA;
+      --paper-card: #FFFDF8;
+      --ink: #1C1917;
+      --ink-muted: #57534E;
+      --line: #E5DEC9;
+      --stamp: #D9381E;
+      --green: #1D6F42;
+      --green-soft: #E6F4EC;
+      --amber: #A16207;
+      --amber-soft: #FEF3C7;
+      --red-soft: #FEE2E2;
+      --blue: #1E40AF;
+      --shadow: 4px 4px 0 #1C1917;
+      --shadow-sm: 2px 2px 0 #1C1917;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink);
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(to right, rgba(28, 25, 23, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(28, 25, 23, 0.04) 1px, transparent 1px);
+      background-size: 28px 28px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, .serif { font-family: 'Fraunces', Georgia, serif; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+    /* Layout */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(247, 243, 234, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 2px solid var(--ink);
+    }
+    .topbar-inner {
+      max-width: 820px; margin: 0 auto; padding: 12px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand-mark {
+      font-family: 'Fraunces', Georgia, serif; font-weight: 900; font-size: 22px;
+      letter-spacing: -0.03em; color: var(--ink);
+    }
+    .brand-sub {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--ink-muted);
+    }
+    .status-pill {
+      font-size: 11px; font-weight: 600; padding: 4px 10px;
+      border: 1.5px solid var(--ink); border-radius: 999px;
+      background: var(--paper-card); display: inline-flex; align-items: center; gap: 6px;
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #A8A29E; }
+    .status-dot.live { background: var(--green); }
+    .status-dot.err { background: var(--stamp); }
+
+    .container { max-width: 820px; margin: 0 auto; padding: 24px 18px 64px; }
+
+    /* Cards & Tactile Ink Style */
+    .card {
+      background: var(--paper-card);
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+    .card-flat {
+      background: var(--paper-card);
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Inputs */
+    label.field-label {
+      display: block; font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.07em;
+      color: var(--ink-muted); margin-bottom: 6px;
+    }
+    input[type="text"], input[type="url"], select {
+      width: 100%; padding: 11px 13px;
+      font-family: inherit; font-size: 15px; font-weight: 600;
+      color: var(--ink); background: #FFFFFF;
+      border: 2px solid var(--ink); border-radius: 8px;
+      outline: none; transition: box-shadow 0.12s ease, transform 0.12s ease;
+    }
+    input:focus, select:focus {
+      box-shadow: var(--shadow-sm);
+      border-color: var(--ink);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 12px 18px; font-family: inherit; font-size: 14px; font-weight: 700;
+      border: 2px solid var(--ink); border-radius: 8px; cursor: pointer;
+      box-shadow: var(--shadow-sm); transition: transform 0.08s ease, box-shadow 0.08s ease;
+      background: var(--paper-card); color: var(--ink);
+    }
+    .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+    .btn-primary { background: var(--stamp); color: #FFF; }
+    .btn-dark { background: var(--ink); color: #FFF; }
+    .btn-green { background: var(--green); color: #FFF; }
+    .btn-sm { padding: 7px 12px; font-size: 12px; box-shadow: none; }
+    .btn-block { width: 100%; }
+
+    /* Grids */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .brand-sub { display: none; }
+      .card { padding: 16px; }
+    }
+
+    /* Letter Stamp */
+    .letter-stamp {
+      width: 68px; height: 68px; flex-shrink: 0;
+      border: 2.5px solid var(--stamp); border-radius: 10px;
+      color: var(--stamp); font-family: 'Fraunces', serif;
+      font-weight: 900; font-size: 40px; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+      transform: rotate(-3deg); background: #FFF8F6;
+    }
+
+    /* Player Chips */
+    .player-chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px 6px 6px;
+      border: 1.5px solid var(--ink); border-radius: 999px;
+      background: #FFF; font-size: 13px; font-weight: 600;
+    }
+    .avatar-dot {
+      width: 26px; height: 26px; border-radius: 50%;
+      color: #FFF; font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    /* Results Table */
+    .table-wrap { overflow-x: auto; border: 2px solid var(--ink); border-radius: 10px; background: #FFF; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1.5px solid var(--line); }
+    th {
+      background: #F1ECE0; font-size: 11px; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--ink-muted); border-bottom: 2px solid var(--ink);
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .ans-btn {
+      width: 100%; text-align: left; padding: 7px 9px;
+      border-radius: 6px; border: 1.5px solid transparent;
+      font-family: inherit; font-size: 13px; font-weight: 600;
+      cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      transition: transform 0.08s ease;
+    }
+    .ans-btn:hover { transform: translateY(-1px); border-color: var(--ink); }
+    .ans-unique { background: var(--green-soft); color: #14532D; }
+    .ans-shared { background: var(--amber-soft); color: #78350F; }
+    .ans-flagged, .ans-invalid { background: var(--red-soft); color: #991B1B; text-decoration: line-through; }
+    .ans-blank { background: #F5F5F4; color: #78716C; cursor: default; }
+
+    .pts-tag { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; text-decoration: none; }
+
+    /* Toast */
+    #toastBox {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 60; display: flex; flex-direction: column; gap: 8px;
+      width: min(92vw, 420px); pointer-events: none;
+    }
+    .toast {
+      background: var(--ink); color: #FFF; padding: 10px 14px;
+      border-radius: 8px; font-size: 13px; font-weight: 600; text-align: center;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+    }
+
+    details.server-box summary {
+      cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ink-muted);
+      user-select: none;
+    }
+
+    .divider { height: 1.5px; background: var(--line); margin: 18px 0; }
+    .muted { color: var(--ink-muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">NPAT</span>
+        <span class="brand-sub">Name · Place · Animal · Thing</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span class="status-pill"><span id="connDot" class="status-dot"></span><span id="connText">Offline</span></span>
+        <button id="btnRules" class="btn btn-sm" type="button">Rules</button>
+        <button id="btnLeave" class="btn btn-sm" type="button" style="display:none; color:var(--stamp);">Leave</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toastBox"></div>
+
+  <main class="container">
+    <!-- ==================== SCREEN 1: HOME ==================== -->
+    <section id="scrHome" class="screen active">
+      <div style="margin-bottom:20px;">
+        <h1 style="margin:0 0 6px; font-size:clamp(30px, 5vw, 42px); font-weight:900; letter-spacing:-0.03em; line-height:1.05;">
+          Pen &amp; paper, played live.
+        </h1>
+        <p class="muted" style="margin:0; max-width:540px; font-size:15px;">
+          Create a 6-character room code for friends anywhere in the world, or jump into a quick match. Fast hands get 10 points; duplicates split for 5.
+        </p>
+      </div>
+
+      <div class="card" style="margin-bottom:18px;">
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div>
+            <label class="field-label" for="nameInput">Your Display Name</label>
+            <input id="nameInput" type="text" maxlength="18" placeholder="e.g. Aarav" />
+          </div>
+          <div>
+            <label class="field-label" for="joinCodeInput">Have a Room Code?</label>
+            <div style="display:flex; gap:8px;">
+              <input id="joinCodeInput" type="text" maxlength="6" placeholder="AB12CD" class="mono" style="text-transform:uppercase; letter-spacing:0.12em;" />
+              <button id="btnJoinRoom" class="btn btn-dark" type="button" style="flex-shrink:0;">Join</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="grid-3" style="margin-bottom:16px;">
+          <div>
+            <label class="field-label" for="roundsSelect">Rounds</label>
+            <select id="roundsSelect">
+              <option value="3">3 Rounds</option>
+              <option value="5" selected>5 Rounds</option>
+              <option value="7">7 Rounds</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="timerSelect">Time / Round</label>
+            <select id="timerSelect">
+              <option value="30">30 sec</option>
+              <option value="45" selected>45 sec</option>
+              <option value="60">60 sec</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="catsSelect">Categories</label>
+            <select id="catsSelect">
+              <option value="classic" selected>Classic (4)</option>
+              <option value="plus_food">+ Food (5)</option>
+              <option value="plus_all">+ Food &amp; Movie (6)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <button id="btnCreateRoom" class="btn btn-primary btn-block" type="button">Create Private Room</button>
+          <button id="btnQuickMatch" class="btn btn-block" type="button">Global Quick Match</button>
+        </div>
+
+        <details class="server-box" style="margin-top:16px;">
+          <summary>Server connection settings</summary>
+          <div style="margin-top:10px;">
+            <label class="field-label" for="serverUrlInput">Backend Server URL (auto-filled when opened from your live link)</label>
+            <input id="serverUrlInput" type="url" placeholder="https://your-server.trycloudflare.com" />
+          </div>
+        </details>
+      </div>
+
+      <!-- Built-in clear rules summary -->
+      <div class="card-flat">
+        <div class="grid-3" style="gap:16px;">
+          <div>
+            <div class="mono" style="font-size:12px; font-weight:700; color:var(--green);">+10 PTS</div>
+            <div style="font-weight:700; font-size:14px; margin:2px 0;">Unique answer</div>
+            <div class="muted" style="font-size:12px;">Valid word starting with the round letter that nobody else wrote.</div>
+          </div>
+          <div>
+            <div class="mono" style="font-size:12px; font-weight:700; color:var(--amber);">+5 PTS</div>
+            <div style="font-weight:700; font-size:14px; margin:2px 0;">Duplicate answer</div>
+            <div class="muted" style="font-size:12px;">Two or more players wrote the same word (case-insensitive).</div>
+          </div>
+          <div>
+            <div class="mono" style="font-size:12px; font-weight:700; color:var(--stamp);">0 PTS</div>
+            <div style="font-weight:700; font-size:14px; margin:2px 0;">Blank or flagged</div>
+            <div class="muted" style="font-size:12px;">Wrong letter, gibberish, or voted out by the majority during review.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 2: LOBBY ==================== -->
+    <section id="scrLobby" class="screen">
+      <div class="card" style="text-align:center;">
+        <div class="muted" style="text-transform:uppercase; letter-spacing:0.08em; font-weight:700; font-size:11px;">Room Code</div>
+        <div style="display:flex; align-items:center; justify-content:center; gap:12px; margin:8px 0 18px;">
+          <span id="lobbyCode" class="mono" style="font-size:clamp(34px, 7vw, 48px); font-weight:700; letter-spacing:0.16em;">------</span>
+          <button id="btnCopyCode" class="btn btn-sm" type="button">Copy</button>
+        </div>
+
+        <div id="lobbyMeta" class="muted" style="margin-bottom:18px;">5 rounds · 45s timer · Classic</div>
+
+        <div id="lobbyPlayers" style="display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-bottom:24px;"></div>
+
+        <button id="btnHostStart" class="btn btn-primary btn-block" type="button" style="display:none; max-width:340px; margin:0 auto;">Start Match</button>
+        <p id="waitingHostText" class="muted" style="margin:0;">Waiting for the host to start the match…</p>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: GAMEPLAY ==================== -->
+    <section id="scrPlay" class="screen">
+      <div class="card" style="margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
+        <div style="display:flex; align-items:center; gap:16px;">
+          <div id="playLetter" class="letter-stamp">A</div>
+          <div>
+            <div id="playRound" class="mono" style="font-size:12px; font-weight:700; color:var(--ink-muted); text-transform:uppercase;">Round 1 / 5</div>
+            <div style="font-weight:700; font-size:18px;">Starts with "<span id="playLetterInline" style="color:var(--stamp);">A</span>"</div>
+            <div id="urgentText" style="display:none; font-size:12px; font-weight:700; color:var(--stamp); margin-top:2px;"></div>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div id="playTimer" class="mono" style="font-size:34px; font-weight:700; line-height:1;">45</div>
+          <div class="muted" style="font-size:11px; text-transform:uppercase; font-weight:600;">Seconds</div>
+        </div>
+      </div>
+
+      <div id="playStatusRow" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;"></div>
+
+      <form id="playForm" class="card" autocomplete="off">
+        <div id="playInputs" class="grid-2" style="margin-bottom:18px;"></div>
+        <button id="btnLock" class="btn btn-green btn-block" type="submit">Lock In Answers</button>
+      </form>
+    </section>
+
+    <!-- ==================== SCREEN 4: RESULTS & LIVE REVIEW ==================== -->
+    <section id="scrResults" class="screen">
+      <div class="card">
+        <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:10px; margin-bottom:14px;">
+          <div>
+            <div id="resMeta" class="mono" style="font-size:11px; font-weight:700; color:var(--ink-muted); text-transform:uppercase;">Round 1 · Letter A</div>
+            <h2 id="resTitle" style="margin:2px 0 0; font-size:26px; font-weight:900;">Score Sheet &amp; Review</h2>
+          </div>
+          <div class="muted" style="font-size:12px;">Click any answer to <strong>flag/unflag</strong> fake words.</div>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:18px;">
+          <table>
+            <thead><tr id="resHead"></tr></thead>
+            <tbody id="resBody"></tbody>
+          </table>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center;">
+          <div class="muted" style="font-size:12px;">
+            Duplicates auto-score <strong>+5</strong>. Majority flags drop an answer to <strong>0</strong> live.
+          </div>
+          <button id="btnNextRound" class="btn btn-primary" type="button" style="display:none;">Next Round →</button>
+          <button id="btnPlayAgain" class="btn btn-dark" type="button" style="display:none;">Play Again</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Rules Modal -->
+  <div id="rulesModal" style="display:none; position:fixed; inset:0; z-index:50; background:rgba(28,25,23,0.55); align-items:center; justify-content:center; padding:18px;">
+    <div class="card" style="max-width:480px; width:100%;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; font-size:22px;">How Verification Works</h3>
+        <button id="btnCloseRules" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <ol style="padding-left:18px; margin:0; display:flex; flex-direction:column; gap:10px; font-size:14px; line-height:1.5;">
+        <li><strong>Automatic Check:</strong> Answers must start with the round letter, be at least 2 characters, contain no digits, and pass a basic anti-gibberish check (e.g. rejects <code>aaaa</code> or <code>xdfg</code>).</li>
+        <li><strong>Duplicate Detection:</strong> Answers are normalized (lowercased, trimmed, extra spaces removed). If two players write <code>Tiger</code> and <code>tiger </code>, both automatically score <strong>+5</strong> instead of <strong>+10</strong>.</li>
+        <li><strong>Live Peer Review:</strong> No fixed dictionary knows every local name, city, or movie. During the Score Sheet screen, anyone can tap a suspicious word to <strong>flag</strong> it. Once a majority flags it, it turns red and drops to <strong>0 pts</strong> live.</li>
+        <li><strong>Early Lock-In:</strong> The first player to lock in triggers a <strong>10-second</strong> final countdown for everyone else.</li>
+      </ol>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const $ = id => document.getElementById(id);
+      let socket = null;
+      let isHost = false;
+      let currentCategories = ['name', 'place', 'animal', 'thing'];
+
+      const CAT_LABELS = {
+        name: 'Name', place: 'Place', animal: 'Animal', thing: 'Thing',
+        food: 'Food', movie: 'Movie'
+      };
+
+      // Auto-detect live server URL when served directly from Express/Cloudflare/Render
+      const defaultOrigin = (location.protocol === 'http:' || location.protocol === 'https:')
+        ? location.origin
+        : '';
+      try {
+        const savedUrl = localStorage.getItem('npat_server_url');
+        $('serverUrlInput').value = defaultOrigin || savedUrl || '';
+        const savedName = localStorage.getItem('npat_name');
+        if (savedName) $('nameInput').value = savedName;
+      } catch (e) {
+        $('serverUrlInput').value = defaultOrigin;
+      }
+
+      function toast(msg) {
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = msg;
+        $('toastBox').appendChild(el);
+        setTimeout(() => el.remove(), 2800);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      }
+
+      function show(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        $(id).classList.add('active');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function setConn(state, text) {
+        const dot = $('connDot');
+        dot.className = 'status-dot' + (state === 'live' ? ' live' : state === 'err' ? ' err' : '');
+        $('connText').textContent = text;
+      }
+
+      function getSelectedCategories() {
+        const mode = $('catsSelect').value;
+        if (mode === 'plus_food') return ['name', 'place', 'animal', 'thing', 'food'];
+        if (mode === 'plus_all') return ['name', 'place', 'animal', 'thing', 'food', 'movie'];
+        return ['name', 'place', 'animal', 'thing'];
+      }
+
+      function ensureSocket(onReady) {
+        const url = $('serverUrlInput').value.trim().replace(/\/$/, '');
+        if (!url) {
+          toast('Open Server connection settings and paste your server URL.');
+          document.querySelector('details.server-box').open = true;
+          return;
+        }
+        const name = $('nameInput').value.trim() || 'Player';
+        try {
+          localStorage.setItem('npat_server_url', url);
+          localStorage.setItem('npat_name', name);
+        } catch (e) {}
+
+        if (socket && socket.connected && socket.io.uri === url) {
+          onReady(socket, name);
+          return;
+        }
+        if (socket) socket.disconnect();
+
+        setConn('wait', 'Connecting…');
+        socket = io(url, { transports: ['websocket', 'polling'] });
+
+        socket.on('connect', () => {
+          setConn('live', 'Live');
+          onReady(socket, name);
+        });
+
+        socket.on('connect_error', () => {
+          setConn('err', 'Unreachable');
+          toast('Could not connect to server. Check that npm start and your tunnel are running.');
+        });
+
+        socket.on('disconnect', () => {
+          setConn('off', 'Offline');
+        });
+
+        socket.on('error_msg', ({ message }) => toast(message));
+
+        socket.on('queue_status', ({ waiting }) => {
+          toast(`In global queue (${waiting} waiting)…`);
+        });
+
+        socket.on('room_joined', ({ code, players, isHost: hostFlag, settings }) => {
+          isHost = hostFlag;
+          $('lobbyCode').textContent = code;
+          $('btnLeave').style.display = 'inline-flex';
+          if (settings) {
+            $('lobbyMeta').textContent = `${settings.totalRounds} rounds · ${settings.roundDuration}s timer · ${settings.categories.map(c => CAT_LABELS[c] || c).join(', ')}`;
+          }
+          renderLobbyPlayers(players);
+          $('btnHostStart').style.display = isHost ? 'inline-flex' : 'none';
+          $('waitingHostText').style.display = isHost ? 'none' : 'block';
+          show('scrLobby');
+        });
+
+        socket.on('room_updated', ({ players }) => {
+          renderLobbyPlayers(players);
+          const me = players.find(p => p.id === socket.id);
+          if (me && me.isHost && !isHost) {
+            isHost = true;
+            $('btnHostStart').style.display = 'inline-flex';
+            $('waitingHostText').style.display = 'none';
+            toast('You are now the host.');
+          }
+        });
+
+        socket.on('round_start', ({ round, totalRounds, letter, duration, categories }) => {
+          currentCategories = categories;
+          $('playLetter').textContent = letter;
+          $('playLetterInline').textContent = letter;
+          $('playRound').textContent = `Round ${round} / ${totalRounds}`;
+          $('playTimer').textContent = duration;
+          $('playTimer').style.color = 'var(--ink)';
+          $('urgentText').style.display = 'none';
+          $('playStatusRow').innerHTML = '';
+          $('btnLock').disabled = false;
+          $('btnLock').textContent = 'Lock In Answers';
+
+          $('playInputs').innerHTML = categories.map((c, idx) => `
+            <div>
+              <label class="field-label" for="inp_${c}">${CAT_LABELS[c] || c}</label>
+              <input id="inp_${c}" data-cat="${c}" type="text" maxlength="32" placeholder="${letter}…" class="cat-inp" ${idx === 0 ? 'autofocus' : ''} />
+            </div>
+          `).join('');
+          show('scrPlay');
+        });
+
+        socket.on('timer_tick', ({ timeLeft }) => {
+          const val = Math.max(0, timeLeft);
+          $('playTimer').textContent = val;
+          $('playTimer').style.color = val <= 10 ? 'var(--stamp)' : 'var(--ink)';
+        });
+
+        socket.on('player_locked', ({ name: pname, players }) => {
+          toast(`${pname} locked in!`);
+          if (Array.isArray(players)) {
+            $('playStatusRow').innerHTML = players.map(p => `
+              <span class="player-chip" style="opacity:${p.locked ? 1 : 0.65};">
+                <span class="avatar-dot" style="background:${p.color};">${escapeHtml(p.initials)}</span>
+                <span>${escapeHtml(p.name)}</span>
+                <span class="mono" style="font-size:10px; color:${p.locked ? 'var(--green)' : 'var(--ink-muted)'};">${p.locked ? 'DONE' : '…'}</span>
+              </span>
+            `).join('');
+          }
+        });
+
+        socket.on('urgent_countdown', ({ triggeredBy, timeLeft }) => {
+          $('urgentText').textContent = `${triggeredBy} finished — ${timeLeft}s left!`;
+          $('urgentText').style.display = 'block';
+        });
+
+        socket.on('round_results', ({ round, totalRounds, letter, breakdown, isFinal }) => {
+          $('resMeta').textContent = `Round ${round} of ${totalRounds} · Letter ${letter}`;
+          $('resTitle').textContent = isFinal ? 'Final Standings' : 'Score Sheet & Review';
+
+          $('resHead').innerHTML = `
+            <th>Player</th>
+            ${currentCategories.map(c => `<th>${CAT_LABELS[c] || c}</th>`).join('')}
+            <th style="text-align:right;">Round</th>
+            <th style="text-align:right;">Total</th>
+          `;
+
+          const sorted = [...breakdown].sort((a, b) => b.totalScore - a.totalScore);
+          $('resBody').innerHTML = sorted.map((p, idx) => `
+            <tr>
+              <td style="white-space:nowrap;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="mono" style="font-size:11px; color:var(--ink-muted); width:18px;">#${idx + 1}</span>
+                  <span class="avatar-dot" style="background:${p.color};">${escapeHtml(p.initials)}</span>
+                  <strong>${escapeHtml(p.name)}</strong>
+                </div>
+              </td>
+              ${currentCategories.map(c => {
+                const cell = p.cells[c] || { raw: '', pts: 0, status: 'blank', flagCount: 0, majorityThreshold: 1 };
+                if (cell.status === 'blank') {
+                  return `<td><span class="ans-btn ans-blank"><span>—</span><span class="pts-tag">0</span></span></td>`;
+                }
+                const cls = `ans-${cell.status}`;
+                const flagNote = cell.flagCount > 0 ? ` (${cell.flagCount}/${cell.majorityThreshold})` : '';
+                return `
+                  <td>
+                    <button type="button" class="ans-btn ${cls}" data-flag-pid="${p.id}" data-flag-cat="${c}" title="Click to flag or unflag this answer">
+                      <span>${escapeHtml(cell.raw)}${flagNote}</span>
+                      <span class="pts-tag">+${cell.pts}</span>
+                    </button>
+                  </td>
+                `;
+              }).join('')}
+              <td class="mono" style="text-align:right; font-weight:700;">+${p.roundScore}</td>
+              <td class="mono" style="text-align:right; font-weight:700; font-size:15px;">${p.totalScore}</td>
+            </tr>
+          `).join('');
+
+          $('btnNextRound').style.display = (isHost && !isFinal) ? 'inline-flex' : 'none';
+          $('btnPlayAgain').style.display = (isHost && isFinal) ? 'inline-flex' : 'none';
+          show('scrResults');
+        });
+      }
+
+      function renderLobbyPlayers(players) {
+        $('lobbyPlayers').innerHTML = players.map(p => `
+          <span class="player-chip">
+            <span class="avatar-dot" style="background:${p.color};">${escapeHtml(p.initials)}</span>
+            <span>${escapeHtml(p.name)}</span>
+            ${p.isHost ? '<span class="mono" style="font-size:10px; color:var(--stamp);">HOST</span>' : ''}
+          </span>
+        `).join('');
+      }
+
+      // Event bindings
+      $('btnCreateRoom').addEventListener('click', () => {
+        ensureSocket((s, name) => {
+          s.emit('create_room', {
+            name,
+            totalRounds: Number($('roundsSelect').value),
+            roundDuration: Number($('timerSelect').value),
+            categories: getSelectedCategories()
+          });
+        });
+      });
+
+      $('btnQuickMatch').addEventListener('click', () => {
+        ensureSocket((s, name) => {
+          s.emit('quick_match', { name });
+        });
+      });
+
+      $('btnJoinRoom').addEventListener('click', () => {
+        const code = $('joinCodeInput').value.trim().toUpperCase();
+        if (code.length < 4) { toast('Enter a valid room code.'); return; }
+        ensureSocket((s, name) => s.emit('join_room', { code, name }));
+      });
+
+      $('btnHostStart').addEventListener('click', () => socket && socket.emit('start_game'));
+      $('btnNextRound').addEventListener('click', () => socket && socket.emit('next_round'));
+      $('btnPlayAgain').addEventListener('click', () => socket && socket.emit('start_game'));
+
+      $('btnCopyCode').addEventListener('click', () => {
+        const code = $('lobbyCode').textContent;
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(code).then(() => toast(`Copied ${code}`)).catch(() => {});
+        }
+      });
+
+      $('btnLeave').addEventListener('click', () => {
+        if (socket) socket.disconnect();
+        $('btnLeave').style.display = 'none';
+        show('scrHome');
+      });
+
+      $('playForm').addEventListener('submit', e => {
+        e.preventDefault();
+        if (!socket) return;
+        const answers = {};
+        document.querySelectorAll('.cat-inp').forEach(i => answers[i.dataset.cat] = i.value.trim());
+        socket.emit('submit_answers', { answers });
+        $('btnLock').disabled = true;
+        $('btnLock').textContent = 'Locked In — Waiting for others…';
+      });
+
+      // Flag/unflag delegation on results table
+      $('resBody').addEventListener('click', e => {
+        const btn = e.target.closest('[data-flag-pid]');
+        if (!btn || !socket) return;
+        socket.emit('toggle_flag', {
+          targetPlayerId: btn.dataset.flagPid,
+          category: btn.dataset.flagCat
+        });
+      });
+
+      // Rules modal
+      $('btnRules').addEventListener('click', () => { $('rulesModal').style.display = 'flex'; });
+      $('btnCloseRules').addEventListener('click', () => { $('rulesModal').style.display = 'none'; });
+      $('rulesModal').addEventListener('click', e => {
+        if (e.target === $('rulesModal')) $('rulesModal').style.display = 'none';
+      });
+    })();
+  </script>
+</body>
+</html>

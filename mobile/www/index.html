@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>NPAT — Name, Place, Animal, Thing</title>
-  <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+  <script src="./socket.io.min.js" defer onerror="var s=document.createElement('script');s.src='https://cdn.socket.io/4.8.1/socket.io.min.js';document.head.appendChild(s);"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <style>
     :root {
       --paper: #F7F3EA;
@@ -415,8 +415,9 @@
         food: 'Food', movie: 'Movie'
       };
 
-      // Auto-detect live server URL when served directly from Express/Cloudflare/Render
-      const defaultOrigin = (location.protocol === 'http:' || location.protocol === 'https:')
+      // Auto-detect live server URL only when served from a real public/LAN host (not Capacitor https://localhost)
+      const isCapacitorLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+      const defaultOrigin = ((location.protocol === 'http:' || location.protocol === 'https:') && !isCapacitorLocal)
         ? location.origin
         : '';
       try {
@@ -426,6 +427,10 @@
         if (savedName) $('nameInput').value = savedName;
       } catch (e) {
         $('serverUrlInput').value = defaultOrigin;
+      }
+      if (!$('serverUrlInput').value) {
+        const box = document.querySelector('details.server-box');
+        if (box) box.open = true;
       }
 
       function toast(msg) {
@@ -478,8 +483,12 @@
         }
         if (socket) socket.disconnect();
 
+        if (typeof window.io !== 'function') {
+          toast('Socket client still loading—tap again in 1 second.');
+          return;
+        }
         setConn('wait', 'Connecting…');
-        socket = io(url, { transports: ['websocket', 'polling'] });
+        socket = io(url, { transports: ['polling', 'websocket'] });
 
         socket.on('connect', () => {
           setConn('live', 'Live');

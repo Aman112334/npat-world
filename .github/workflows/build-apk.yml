@@ -17,10 +17,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Install Capacitor & Generate Android Project
+      - name: Install Capacitor, Bundle Socket.IO & Generate Android Project
         working-directory: mobile
         run: |
           npm install
+          cp node_modules/socket.io-client/dist/socket.io.min.js www/socket.io.min.js
           npx cap add android
           npx cap sync android
       - name: Build Debug APK
